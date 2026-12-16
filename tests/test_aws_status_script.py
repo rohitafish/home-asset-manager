@@ -98,3 +98,15 @@ def test_public_resolver_is_named_not_addressed():
         f"resolver {resolver!r} is a bare address; name it instead"
     )
     assert resolver == "one.one.one.one"
+
+
+def test_key_check_reads_the_curve_not_just_ecdsa():
+    """certbot reports "ECDSA" for P-256 and P-384 alike.
+
+    ACM rejects P-256 from 2027-01-06, so a check on the key type alone would
+    report ok for a certificate that can no longer be renewed.
+    """
+    assert "CERT_KEYTYPE" not in CODE
+    assert "/^elliptic_curve *=/" in CODE
+    assert '[ "$RENEW_CURVE" = "secp384r1" ]' in CODE
+    assert "NIST CURVE" in CODE

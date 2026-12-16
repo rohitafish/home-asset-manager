@@ -98,7 +98,9 @@ _cert_field() { printf '%s\n' "$CERTS" | awk -v d="$DOMAIN" -v pat="$1" \
   '$0 ~ ("Certificate Name: " d) {f=1} f && $0 ~ pat {print; exit}'; }
 echo "CERT_EXPIRY=$(_cert_field 'Expiry Date:' | sed -E 's/.*Expiry Date: ([^(]*).*/\1/')"
 echo "CERT_DAYS=$(_cert_field 'VALID:' | sed -E 's/.*VALID: ([0-9]+) day.*/\1/')"
-echo "CERT_KEYTYPE=$(_cert_field 'Key Type:' | sed -E 's/.*Key Type: *//')"
+# The curve, not the certbot Key Type field: that says ECDSA for P-256 and P-384 alike.
+echo "CERT_CURVE=$(openssl x509 -in "$HOME/.certbot/config/live/$DOMAIN/fullchain.pem" -noout -text 2>/dev/null | sed -nE 's/.*NIST CURVE: *//p')"
+echo "RENEW_CURVE=$(sed -nE '/^elliptic_curve *=/{s/^elliptic_curve *= *//;p;q;}' "$HOME/.certbot/config/renewal/$DOMAIN.conf" 2>/dev/null)"
 # Anchored: certbot writes the default of this setting as a comment, and an
 # unanchored grep read "# renew_before_expiry = 30 days" as the live value.
 echo "RENEW_BEFORE=$(sed -nE '/^renew_before_expiry *=/{s/^renew_before_expiry *= *//;p;q;}' "$HOME/.certbot/config/renewal/$DOMAIN.conf" 2>/dev/null)"
@@ -263,9 +265,21 @@ else
   RENEW_SHOWN="${RENEW_BEFORE:-unset, so the 30-day certbot default}"
   fail "renewal window is '$RENEW_SHOWN', not 10 days -- each renewal is billed, so this renews every $(( 45 - RENEW_DAYS )) days instead of 35. certbot-renew.sh resets it on its next daily run; if this persists, that reset is failing (see logs/certrenew.error.log)"
 fi
-[ "$(_val CERT_KEYTYPE)" = "ECDSA" ] \
-  && ok "key type is ECDSA (the endpoint allows EC_prime256v1 only)" \
-  || fail "key type is $(_val CERT_KEYTYPE), but the ACM ACME endpoint accepts EC_prime256v1 only -- renewal will be rejected"
+# ACM's ACME service rejects every P-256 request from 2027-01-06, and browsers
+# reject chains with a P-256 CA from 2027-03-15. `certbot renew` replays the
+# recorded curve, so that setting decides whether the next renewal works.
+RENEW_CURVE="$(_val RENEW_CURVE)"
+if [ "$RENEW_CURVE" = "secp384r1" ]; then
+  ok "renewals request a P-384 key"
+else
+  fail "renewals request '${RENEW_CURVE:-unset, so the certbot default}', not secp384r1 -- ACM rejects P-256 from 2027-01-06, so set elliptic_curve in certbot's renewal config"
+fi
+CERT_CURVE="$(_val CERT_CURVE)"
+case "$CERT_CURVE" in
+  P-384) ok "the current certificate uses P-384" ;;
+  P-256) warn "the current certificate still uses P-256 -- the next renewal should replace it with P-384" ;;
+  *)     fail "the current certificate's curve is '${CERT_CURVE:-unreadable}', expected P-384" ;;
+esac
 [ "$(_val RENEW_AGENT)" -gt 0 ] 2>/dev/null \
   && ok "the certificate renewal scheduler is armed (assetmgt-certrenew.timer / com.assetmgt.certrenew)" \
   || fail "the certificate renewal scheduler is NOT armed on $HOST -- nothing will renew this certificate (install-systemd-units.sh on Linux, launchctl load on a Mac)"

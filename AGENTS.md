@@ -249,6 +249,15 @@ assistant or human contributor.
   Caddy. `rohita.com` has no CAA record; add one pinning Amazon
   issuance (`0 issue "amazon.com"`) only *after* the first certificate is
   issued -- adding it first risks a `CAA_ERROR` on the domain validation.
+- **The key must be ECDSA P-384 (`--key-type ecdsa --elliptic-curve
+  secp384r1`).** ACM's ACME service rejects all P-256 requests from
+  2027-01-06, and browsers reject chains containing a P-256 CA key from
+  2027-03-15. Two settings have to agree: the endpoint's
+  `AllowedKeyAlgorithms` must include `EC_secp384r1`, and certbot's renewal
+  config must say `elliptic_curve = secp384r1`, because `certbot renew`
+  replays what is recorded there (and certbot 2.9 defaults to P-256). Both
+  were changed on 2026-12-16; `scripts/aws-status.sh` checks the certbot
+  setting and the curve of the certificate on disk.
 - **What issuance costs, and how not to overpay.** ACME certificates are
   billed separately from ACM's *exportable* public certificates ($7/FQDN):
   the ACME tier is **$1.00 per FQDN, charged at issuance and again at every
