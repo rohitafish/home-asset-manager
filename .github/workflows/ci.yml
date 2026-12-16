@@ -131,7 +131,11 @@ jobs:
     runs-on: ubuntu-latest
     services:
       postgres:
-        image: postgres:16-alpine
+        # The Docker official image from Amazon's public mirror, not Docker
+        # Hub: Hub rate-limits anonymous pulls per IP address, which GitHub's
+        # runners share, and that failed this job three times on 2026-12-16
+        # before it reached any of our code.
+        image: public.ecr.aws/docker/library/postgres:16-alpine
         env:
           POSTGRES_USER: assetmgt
           POSTGRES_PASSWORD: assetmgt
