@@ -54,14 +54,30 @@ def test_run_nmap_kills_the_child_process(monkeypatch):
     monkeypatch.setattr(nmap_scan, "_require_nmap", lambda: "/bin/sleep")
     monkeypatch.setattr(nmap_scan, "_KILL_GRACE_SECONDS", 1)
 
+    # _run_nmap returns only stdout, so record the child it starts. Searching
+    # the process table for "sleep 30" instead would also match unrelated
+    # processes on the same machine and fail (and block a push) at random.
+    children = []
+    real_popen = subprocess.Popen
+
+    def recording_popen(*args, **kwargs):
+        proc = real_popen(*args, **kwargs)
+        children.append(proc)
+        return proc
+
+    monkeypatch.setattr(nmap_scan.subprocess, "Popen", recording_popen)
+
     with pytest.raises(subprocess.TimeoutExpired):
         nmap_scan._run_nmap(["30"], timeout=1)
 
-    # subprocess.Popen doesn't hand back a reference here (by design -- the
-    # function's return type is just the stdout string), so confirm via `ps`
-    # that no leftover `sleep 30` from this test is still running.
-    ps = subprocess.run(["pgrep", "-f", "sleep 30"], capture_output=True, text=True)
-    assert ps.stdout.strip() == "", f"leftover sleep process(es): {ps.stdout!r}"
+    assert len(children) == 1
+    child = children[0]
+    try:
+        assert child.poll() is not None, f"child {child.pid} is still running"
+    finally:
+        if child.poll() is None:
+            child.kill()
+            child.wait()
 
 
 # -- sudo argv -----------------------------------------------------------------
