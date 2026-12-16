@@ -135,8 +135,11 @@ raises the question of who gets to log in where. The design answer:
   that access (`scripts/collect-software.sh`), which hands the results to
   the host.
 - **Read-only, and nothing installed.** The collectors are piped over ssh,
-  run, and exit. They read package databases and app bundles and write
-  nothing on the machine; the only writes are to the app's own database.
+  run, and exit. They read package databases and app bundles and install or
+  change nothing on the machine (npm may refresh its own download cache); the
+  only other writes are to the app's own database. Checking for updates means
+  npm asks its registry about the global packages by name, and a Mac with
+  Node from nodejs.org downloads that site's public release list.
 - **No data that identifies people.** Debian changelog lines carry package
   maintainers' names and emails, so the collector keeps the date and drops
   the line. File paths carry home-folder names, so no collector reports a

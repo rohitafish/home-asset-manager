@@ -371,7 +371,7 @@ class SoftwareInstall(SQLModel, table=True):
     id: int | None = Field(default=None, primary_key=True)
     software_id: int = Field(foreign_key="softwareitem.id", index=True)
     asset_id: int = Field(foreign_key="asset.id", index=True)
-    source: str  # brew | brew-cask | app | apt | snap | flatpak | windows | appx
+    source: str  # brew | brew-cask | app | apt | snap | flatpak | windows | appx | nodejs | npm
     package_name: str  # the name inside that source, e.g. "python@3.12"
     category: str = "application"  # application | library | system
     version: str | None = None

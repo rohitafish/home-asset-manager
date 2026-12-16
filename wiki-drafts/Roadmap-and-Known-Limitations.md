@@ -31,8 +31,9 @@ Several limits are permanent design choices, not gaps waiting to be filled:
   Treat findings as a starting point, always.
 - **Software vulnerability data only where a machine already has it.** The
   software inventory reads `brew vulns` for Homebrew formulae and the
-  distribution's security pocket for Linux packages; it doesn't run its own
-  scanner. Mac apps, casks, snaps, flatpaks and Windows programs are graded
+  distribution's security pocket for Linux packages, and nodejs.org's release
+  list for Node; it doesn't run its own scanner. Mac apps, casks, snaps,
+  flatpaks, npm packages and Windows programs are graded
   on age, end of life and pending updates only, so a green row means "no
   known issues among what was checked", not "safe".
 - **A single shared admin credential, not multi-user.** One household, one

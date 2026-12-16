@@ -80,6 +80,9 @@ collector = _load_collector()
         ("code", "visual studio code"),
         ("Git", "git"),
         ("node@20", "node 20"),
+        ("Node.js", "node"),
+        ("nodejs", "node"),
+        ("@anthropic-ai/claude-code", "claude code"),
     ],
 )
 def test_software_key_matches_across_sources(name, key):
@@ -115,6 +118,8 @@ def test_software_key_matches_across_sources(name, key):
         ({"source": "appx", "name": "Microsoft.BingWeather", "publisher": "Microsoft Corporation"}, "system"),
         ({"source": "appx", "name": "26720RandomSaladGamesLLC.SimpleSolitaire", "publisher": "Random Salad"}, "application"),
         ({"source": "app", "name": "Firefox"}, "application"),
+        ({"source": "nodejs", "name": "node"}, "application"),
+        ({"source": "npm", "name": "example-cli"}, "application"),
     ],
 )
 def test_classify(rec, expected):
@@ -630,6 +635,101 @@ def test_parse_macos_apps_skips_non_installs_and_keeps_the_newest_copy():
     assert notes == ["2 copies of ExampleEdit found (9.9.0, 9.10.0); recorded the newest"]
     # Without a notes list it still dedupes, quietly.
     assert len(collector.parse_macos_apps(apps, home=home)) == 3
+
+
+NODE_RELEASES = [
+    {"version": "v99.1.0", "date": "2026-11-20", "security": True},
+    {"version": "v98.3.0", "date": "2026-11-10", "security": False},
+    {"version": "v98.2.0", "date": "2026-11-01", "security": True},
+    {"version": "v98.1.0", "date": "2026-10-01", "security": True},
+]
+
+
+@pytest.mark.parametrize(
+    ("version", "published", "latest", "security"),
+    [
+        # A later ordinary release doesn't hide the security one it follows.
+        ("v98.1.0", "2026-10-01", "98.3.0", True),
+        # The installed version being a security release isn't a pending one.
+        ("v98.2.0", "2026-11-01", "98.3.0", False),
+        # A newer major version isn't offered as the update.
+        ("v98.3.0", "2026-11-10", None, None),
+    ],
+)
+def test_parse_node_release(version, published, latest, security):
+    rec = collector.parse_node_release(version + "\n", NODE_RELEASES, 1790000000)
+    assert (rec["source"], rec["version"]) == ("nodejs", version[1:])
+    assert (rec["published"], rec["installed"]) == (published, "2026-09-21")
+    assert (rec.get("latest_version"), rec.get("security_update")) == (latest, security)
+
+
+def test_parse_node_release_without_the_release_list():
+    rec = collector.parse_node_release("v98.1.0", None)
+    assert rec["version"] == "98.1.0"
+    assert "published" not in rec and "update_available" not in rec
+
+
+def test_homebrew_node_is_left_to_homebrew(tmp_path, monkeypatch):
+    real = tmp_path / "Cellar" / "node" / "bin" / "node"
+    real.parent.mkdir(parents=True)
+    real.write_text("")
+    real.chmod(0o755)
+    link = tmp_path / "node"
+    link.symlink_to(real)
+    monkeypatch.setattr(collector, "NODE_PKG_PATH", str(link))
+    assert collector.collect_node_pkg([]) == []
+
+
+def test_parse_npm_globals():
+    listing = {"dependencies": {
+        "@example/tool": {"version": "1.2.0"},
+        "example-cli": {"version": "9.9.9"},
+        "example-beta": {"version": "3.0.0"},
+        "npm": {"version": "1.0.0"},
+        "corepack": {"version": "1.0.0"},
+        "example-missing": {"missing": True},
+    }}
+    outdated = {
+        "@example/tool": {"current": "1.2.0", "wanted": "2.0.0", "latest": "2.0.0"},
+        # Installed is ahead of the "latest" tag: not an update.
+        "example-beta": {"current": "3.0.0", "latest": "2.9.0"},
+    }
+    details = {"@example/tool": {"description": "A tool", "time": {"1.2.0": "2026-10-05T10:00:00.000Z"}}}
+    recs = {r["name"]: r for r in collector.parse_npm_globals(listing, outdated, details)}
+    assert set(recs) == {"@example/tool", "example-cli", "example-beta"}
+    tool = recs["@example/tool"]
+    assert (tool["published"], tool["update_available"], tool["latest_version"]) == ("2026-10-05", True, "2.0.0")
+    assert recs["example-cli"]["published"] is None
+    assert not any("update_available" in recs[n] for n in ("example-cli", "example-beta"))
+
+
+def test_collect_npm_globals_reports_failed_checks(monkeypatch):
+    def fake_run(cmd, **kw):
+        if cmd[1] == "ls":
+            return json.dumps({"dependencies": {"example-cli": {"version": "9.9.9"}}})
+        return json.dumps({"error": {"code": "ENOTFOUND"}})
+
+    monkeypatch.setattr(collector, "_npm_path", lambda: "/usr/local/bin/npm")
+    monkeypatch.setattr(collector, "_run", fake_run)
+    notes = []
+    (rec,) = collector.collect_npm_globals(notes)
+    assert (rec["name"], rec["version"]) == ("example-cli", "9.9.9")
+    assert notes == ["npm outdated failed; updates to global npm packages not checked"]
+
+
+def test_import_and_grade_node_and_npm(session):
+    asset = make_asset(session)
+    make_interface(session, asset.id, mac="00:1a:2b:3c:4d:01")
+    result = import_inventory(session, _doc([
+        collector.parse_node_release("v98.1.0", NODE_RELEASES),
+        {"source": "npm", "name": "example-cli", "version": "1.0.0", "published": "2026-11-01",
+         "update_available": True, "latest_version": "9.9.9"},
+        # Neither check could run: unrated, not green.
+        {"source": "npm", "name": "example-offline", "version": "1.0.0"},
+    ]))
+    assert (result["imported"], result["skipped"]) == (3, 0)
+    rags = {i.package_name: grade_install(i, TODAY).rag for i in session.exec(select(SoftwareInstall)).all()}
+    assert rags == {"node": RED, "example-cli": AMBER, "example-offline": UNRATED}
 
 
 def test_parse_snap_and_flatpak():

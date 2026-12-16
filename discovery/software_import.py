@@ -41,7 +41,8 @@ from app.software_risk import version_tuple
 logger = logging.getLogger(__name__)
 
 PLATFORMS = {"darwin", "linux", "windows"}
-SOURCES = {"app", "brew", "brew-cask", "apt", "snap", "flatpak", "windows", "appx"}
+SOURCES = {"app", "brew", "brew-cask", "apt", "snap", "flatpak", "windows", "appx",
+           "nodejs", "npm"}
 
 APPLICATION = "application"
 LIBRARY = "library"
@@ -78,6 +79,9 @@ KEY_ALIASES = {
     "powershell@preview": "powershell preview",
     "powershell-preview": "powershell preview",
     "nodejs": "node",
+    "node.js": "node",
+    "@anthropic-ai/claude-code": "claude code",
+    "claude-code": "claude code",
 }
 
 _PAREN = re.compile(r"\s*[(\[][^)\]]*[)\]]")

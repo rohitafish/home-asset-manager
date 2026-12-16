@@ -10,8 +10,10 @@ The three things graded, and where each comes from:
   Vulnerabilities  the machine's own scanner. Homebrew formulae: `brew vulns`
                    (OSV), open findings only -- ones a formula patch already
                    fixes are not counted. Linux: a pending update from the
-                   distribution's security pocket. Mac apps, casks, snaps,
-                   flatpaks and Windows programs have no feed here.
+                   distribution's security pocket. Node.js: a newer release
+                   in its series that nodejs.org marks as a security one.
+                   Mac apps, casks, snaps, flatpaks, npm packages and Windows
+                   programs have no feed here.
   Supportability   end of life (endoflife.date), Homebrew deprecated or
                    disabled, apt packages no repository offers any more,
                    Intel-only Mac apps, and any pending update.
@@ -76,6 +78,8 @@ SOURCE_COVERAGE = {
     "flatpak": "Flatpak app: no update, vulnerability or date data yet",
     "windows": "Windows program: file date, end of life, updates if WinGet is present; no vulnerability feed",
     "appx": "Microsoft Store app: end of life only; no vulnerability feed",
+    "nodejs": "Node.js from nodejs.org: pending security updates, other updates, end of life, age",
+    "npm": "Global npm package: updates, age; no vulnerability feed",
 }
 
 SOURCE_LABELS = {
@@ -87,6 +91,8 @@ SOURCE_LABELS = {
     "flatpak": "flatpak",
     "windows": "Windows",
     "appx": "Store app",
+    "nodejs": "nodejs.org installer",
+    "npm": "npm (global)",
 }
 
 

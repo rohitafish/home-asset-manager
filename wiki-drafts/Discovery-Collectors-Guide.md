@@ -122,7 +122,9 @@ installed there), then pipes the JSON it prints to `software-import` on the
 host. The host is never given ssh access to the other machines. macOS reports
 apps, Homebrew formulae and casks and `brew vulns` findings; Debian-family
 Linux reports dpkg packages, pending and security updates, snaps and
-flatpaks; Windows reports registry-installed programs and Store apps. The
+flatpaks; both add globally installed npm packages, and a Mac adds Node from
+the nodejs.org installer; Windows reports registry-installed programs and
+Store apps. The
 importer drops the operating system itself, sorts the rest into application,
 library and base system, and merges the same software across machines and
 package managers into one row. `software-eol` then adds end-of-life dates from
@@ -131,9 +133,10 @@ vulnerabilities, supportability and the age of the installed version, at
 render time, and shows its reasons.
 
 **Limitations:** vulnerability data exists only where the machine has a
-scanner the collector can read: `brew vulns` for Homebrew formulae, and the
-distribution's security pocket for Linux packages. Mac apps, casks, snaps,
-flatpaks and Windows programs are graded on age, end of life and pending
+source the collector can read: `brew vulns` for Homebrew formulae, the
+distribution's security pocket for Linux packages, and nodejs.org's release
+list for Node. Mac apps, casks, snaps, flatpaks, npm packages and Windows
+programs are graded on age, end of life and pending
 updates only. Publication dates for Mac apps and Windows programs are file
 dates, so they're approximate. A machine that's off when the script runs keeps
 its previous list until the next run.

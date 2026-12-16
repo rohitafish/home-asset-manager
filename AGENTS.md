@@ -1138,6 +1138,15 @@ assistant or human contributor.
 - **`brew vulns` exits 1 when it finds something.** Treating non-zero as
   failure silently drops every finding (it did, on the first run).
   `_run(..., ok_codes=(0, 1))` is why.
+- **`npm outdated` exits 1 when something is outdated**, and `npm ls` exits 1
+  over an unmet peer dependency while still printing the list, so both use
+  `ok_codes=(0, 1)`. A real failure is JSON with an `error` key.
+- **Node counts as a security update if any release after the installed one
+  was**, not only the newest: an ordinary release can follow a security one.
+  Homebrew's Node is skipped there (an Intel Mac links it at the same path).
+- **`nodejs` and `npm` aren't in `UPDATE_AWARE_SOURCES`** on purpose: if their
+  online checks fail there is no publication date either, so the row reads
+  Unrated instead of a green nobody checked.
 - **dpkg status `hi` (held) is installed.** A package pinned at its version
   (a held kernel, say) still counts; filtering on `ii` alone dropped them.
 - **Never collect what identifies people.** Debian changelog lines carry

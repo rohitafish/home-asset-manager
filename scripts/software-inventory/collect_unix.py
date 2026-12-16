@@ -8,7 +8,10 @@ ssh (`ssh host python3 - < collect_unix.py`), so it must stay a single,
 dependency-free file that runs on the oldest Python any of them has --
 Apple's Command Line Tools Python 3.9 on a Mac. Read-only: it runs package
 managers' list/info commands and reads files, and changes nothing (Homebrew
-is run with HOMEBREW_NO_AUTO_UPDATE so it doesn't refresh its metadata).
+is run with HOMEBREW_NO_AUTO_UPDATE so it doesn't refresh its metadata). It
+downloads one public file, nodejs.org's release list, and only on a Mac that
+has Node from the nodejs.org installer; the request says nothing about it.
+npm asks its registry about the global packages by name, as it does itself.
 
 What it reports, per platform:
   macOS  apps under /Applications and ~/Applications (not /System: that is
@@ -17,6 +20,9 @@ What it reports, per platform:
          application), pending apt updates and whether they come from a
          security pocket, packages no repository offers any more, snaps and
          flatpak apps.
+  Both   globally installed npm packages and their pending updates.
+  macOS  also Node itself when it came from the nodejs.org installer, which
+         neither Homebrew nor /Applications knows about.
 
 Deliberately not collected: file paths (they carry the user's home folder),
 package maintainers (they carry people's email addresses), and anything
@@ -30,9 +36,11 @@ import json
 import os
 import platform
 import re
+import shutil
 import socket
 import subprocess
 import sys
+import urllib.request
 from datetime import datetime, timezone
 from email.utils import parsedate_to_datetime
 
@@ -442,6 +450,147 @@ def linux_os():
     return info.get("NAME"), info.get("VERSION") or info.get("VERSION_ID")
 
 
+# ---------------------------------------------------------------- Node and npm
+
+NODE_RELEASES_URL = "https://nodejs.org/dist/index.json"
+NODE_PKG_PATH = "/usr/local/bin/node"  # where the nodejs.org installer puts it
+# Shipped inside Node itself, so Node's own entry covers them.
+_NPM_BUNDLED = {"npm", "corepack"}
+
+
+def parse_node_release(version, releases, installed_ts=None):
+    """`node --version` plus nodejs.org's release list -> a package record.
+    The update offered is the newest release of the same major version; it is
+    a security update if any release after the installed one was. releases is
+    None when the list couldn't be read: the version is still recorded."""
+    version = version.strip().lstrip("v")
+    rec = {
+        "source": "nodejs",
+        "name": "node",
+        "display_name": "Node.js",
+        "version": version,
+        "installed": _iso_date(installed_ts),
+        "publisher": "Node.js Foundation",
+        "description": "JavaScript runtime",
+        "homepage": "https://nodejs.org",
+    }
+    mine = _version_key(version)
+    newer = []
+    for r in releases or []:
+        other = (r.get("version") or "").lstrip("v")
+        key = _version_key(other)
+        if not key or not mine or "-" in other:  # "-": a pre-release
+            continue
+        if key == mine:
+            rec["published"] = _iso_date(r.get("date"))
+            rec["published_source"] = "nodejs.org release date"
+        elif key[0] == mine[0] and key > mine:
+            newer.append((key, other, bool(r.get("security"))))
+    if newer:
+        rec["update_available"] = True
+        rec["latest_version"] = max(newer)[1]
+        rec["security_update"] = any(security for _key, _version, security in newer)
+    return rec
+
+
+def collect_node_pkg(notes):
+    """Node from the nodejs.org installer (macOS), or nothing. A Homebrew
+    Node is already in Homebrew's list: on an Intel Mac it shares this path,
+    as a link into the Cellar."""
+    if not os.access(NODE_PKG_PATH, os.X_OK) or "/Cellar/" in os.path.realpath(NODE_PKG_PATH):
+        return []
+    version = _run([NODE_PKG_PATH, "--version"], timeout=30)
+    if not version:
+        notes.append("node --version failed; Node not collected")
+        return []
+    receipt = _run(["pkgutil", "--pkg-info", "org.nodejs.node.pkg"]) or ""
+    m = re.search(r"^install-time: (\d+)$", receipt, re.MULTILINE)
+    releases = None
+    try:
+        with urllib.request.urlopen(NODE_RELEASES_URL, timeout=30) as resp:
+            releases = json.load(resp)
+    except (OSError, ValueError):
+        notes.append("nodejs.org release list unavailable; Node updates not checked")
+    return [parse_node_release(version, releases, int(m.group(1)) if m else None)]
+
+
+def parse_npm_globals(listing, outdated=None, details=None):
+    """`npm ls -g --json` -> package records. outdated is `npm outdated -g
+    --json`, details maps name -> `npm view <name> ... --json`. Packages that
+    come with Node are left out."""
+    outdated = outdated or {}
+    details = details or {}
+    out = []
+    for name, dep in (listing.get("dependencies") or {}).items():
+        version = dep.get("version")
+        if name in _NPM_BUNDLED or not version:
+            continue
+        info = details.get(name) or {}
+        rec = {
+            "source": "npm",
+            "name": name,
+            "version": version,
+            "published": _iso_date((info.get("time") or {}).get(version)),
+            "published_source": "npm publication date",
+            "description": info.get("description"),
+            "homepage": info.get("homepage"),
+        }
+        pending = outdated.get(name)
+        latest = pending.get("latest") if isinstance(pending, dict) else None
+        if latest and _version_key(latest) > _version_key(version):
+            rec["update_available"] = True
+            rec["latest_version"] = latest
+        out.append(rec)
+    return out
+
+
+def _npm_path():
+    # A non-interactive ssh session's PATH often lacks these folders.
+    for candidate in ("/usr/local/bin/npm", "/opt/homebrew/bin/npm", "/usr/bin/npm"):
+        if os.access(candidate, os.X_OK):
+            return candidate
+    return shutil.which("npm")
+
+
+def _json_object(raw):
+    try:
+        data = json.loads(raw or "")
+    except ValueError:
+        return None
+    return data if isinstance(data, dict) and "error" not in data else None
+
+
+def collect_npm_globals(notes):
+    npm = _npm_path()
+    if not npm:
+        return []
+    env = dict(os.environ)
+    env.update(
+        # npm is a script that looks `node` up on PATH.
+        PATH=os.path.dirname(npm) + os.pathsep + env.get("PATH", ""),
+        NPM_CONFIG_UPDATE_NOTIFIER="false",
+        NPM_CONFIG_LOGS_MAX="0",
+    )
+    # `npm ls` exits 1 over an unmet peer dependency and still prints the list.
+    listing = _json_object(_run([npm, "ls", "-g", "--depth=0", "--json"], env=env, ok_codes=(0, 1)))
+    if listing is None:
+        notes.append("npm ls failed; global npm packages not collected")
+        return []
+    names = [n for n in listing.get("dependencies") or {} if n not in _NPM_BUNDLED]
+    if not names:
+        return []
+    # Exit status 1 means "something is outdated", not "failed".
+    outdated = _json_object(_run([npm, "outdated", "-g", "--json"], env=env, ok_codes=(0, 1)))
+    if outdated is None:
+        notes.append("npm outdated failed; updates to global npm packages not checked")
+    details = {}
+    for name in names:
+        details[name] = _json_object(
+            _run([npm, "view", name, "description", "homepage", "time", "--json"], timeout=60, env=env)
+        )
+    return parse_npm_globals(listing, outdated, details)
+
+
 # ---------------------------------------------------------------- identity
 
 _MAC_RE = re.compile(r"\b([0-9a-f]{2}(?::[0-9a-f]{2}){5})\b", re.IGNORECASE)
@@ -484,7 +633,7 @@ def main():
     notes = []
     if sys.platform == "darwin":
         plat = "darwin"
-        packages = collect_macos(notes)
+        packages = collect_macos(notes) + collect_node_pkg(notes)
         os_name, os_version = macos_os()
     elif sys.platform.startswith("linux"):
         plat = "linux"
@@ -493,6 +642,7 @@ def main():
     else:
         sys.stderr.write("unsupported platform: %s\n" % sys.platform)
         return 2
+    packages += collect_npm_globals(notes)
     doc = {
         "collector_version": COLLECTOR_VERSION,
         "collected_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),

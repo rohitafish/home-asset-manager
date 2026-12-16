@@ -1676,6 +1676,10 @@ piped over ssh and only read. They report, per platform:
   whether they come from a security pocket), packages no repository offers
   any more, snaps and flatpak apps. Pending updates are as fresh as the
   machine's last `apt update`; the Notes column shows when that was.
+- **Both**: globally installed npm packages and their pending updates. On a
+  Mac, also Node itself if it came from the nodejs.org installer: it's
+  compared with nodejs.org's release list, which says whether the releases
+  you've missed include a security one.
 - **Windows**: programs from the registry's Uninstall keys, Microsoft Store
   apps, and pending updates if the WinGet PowerShell module is installed.
 
@@ -1722,13 +1726,15 @@ as soon as a newer version has shipped and the machine hasn't taken it.
 Coverage differs by kind of software, and the tab's Coverage table says what
 each is checked against. In short: Homebrew formulae are checked for known
 vulnerabilities (`brew vulns`, which uses OSV) and Linux packages for
-pending security updates; Mac apps, casks, snaps, flatpaks and Windows
-programs have no vulnerability feed here. A green row therefore means no
+pending security updates, as is Node.js from the nodejs.org installer; Mac
+apps, casks, snaps, flatpaks, npm packages and Windows programs have no
+vulnerability feed here. A green row therefore means no
 known issues among what was checked.
 
 Publication dates come from the best source each platform has: the
 distribution's package changelog (Linux), the Homebrew formula's date
-(formulae), the app bundle's date (Mac apps, approximate), or the program's
+(formulae), nodejs.org or the npm registry (Node and npm packages), the app
+bundle's date (Mac apps, approximate), or the program's
 executable date (Windows, approximate); endoflife.date's release date fills
 the gap where the installed version is a release it lists. Hover over a date
 to see where it came from.
