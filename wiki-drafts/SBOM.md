@@ -14,7 +14,8 @@ hash, installed with `--require-hashes` on the deployed instance and in CI.
 See [Configuration Reference](Configuration-Reference) for the same "if this
 page and the repo disagree, trust the repo" caveat. This page explains what
 each direct pin is *for*; the lockfile is where to look for the full
-transitive list.
+transitive list. The versions below were last matched to the repo on
+21 December 2026, and Dependabot moves the pins about once a month.
 
 ## Language runtime
 
@@ -26,19 +27,19 @@ transitive list.
 
 | Component | Version | What it's for, here |
 |---|---|---|
-| **fastapi** | 0.141.1 | The web framework the whole app is built on — every route in `app/routers/`, and the dependency-injection mechanism `require_admin`/`require_same_origin` (`app/auth.py`) hook into. |
-| **uvicorn**[standard] | 0.52.4 | The ASGI server that actually runs the app as an OS process — the literal command in `assetmgt-app.service`'s `ExecStart` (systemd) or `com.assetmgt.app.plist`'s `ProgramArguments` (launchd), which the service manager starts and supervises. `[standard]` pulls in `uvloop`/`httptools` for a faster event loop and HTTP parser. |
-| **sqlmodel** | 0.0.39 | Combines SQLAlchemy (the SQL toolkit) with Pydantic validation in one model definition — every table in `app/models.py` (`Asset`, `Finding`, `DiscoveryRun`, ...) is a SQLModel class. |
-| **alembic** | 1.19.1 | Database migrations. Every schema change is a file under `migrations/versions/`, applied via `alembic upgrade head` — part of every `redeploy.sh` run. |
-| **psycopg**[binary] | 3.3.4 | The PostgreSQL driver SQLAlchemy talks through. `[binary]` bundles a precompiled `libpq`, so there's no separate system Postgres client library to install. |
-| **python-dotenv** | 1.2.3 | Loads `.env` into the process environment at startup. |
+| **fastapi** | 0.165.0 | The web framework the whole app is built on — every route in `app/routers/`, and the dependency-injection mechanism `require_admin`/`require_same_origin` (`app/auth.py`) hook into. |
+| **uvicorn**[standard] | 0.54.0 | The ASGI server that actually runs the app as an OS process — the literal command in `assetmgt-app.service`'s `ExecStart` (systemd) or `com.assetmgt.app.plist`'s `ProgramArguments` (launchd), which the service manager starts and supervises. `[standard]` pulls in `uvloop`/`httptools` for a faster event loop and HTTP parser. |
+| **sqlmodel** | 0.0.42 | Combines SQLAlchemy (the SQL toolkit) with Pydantic validation in one model definition — every table in `app/models.py` (`Asset`, `Finding`, `DiscoveryRun`, ...) is a SQLModel class. |
+| **alembic** | 1.20.1 | Database migrations. Every schema change is a file under `migrations/versions/`, applied via `alembic upgrade head` — part of every `redeploy.sh` run. |
+| **psycopg**[binary] | 3.3.9 | The PostgreSQL driver SQLAlchemy talks through. `[binary]` bundles a precompiled `libpq`, so there's no separate system Postgres client library to install. |
+| **python-dotenv** | 1.2.4 | Loads `.env` into the process environment at startup. |
 | **jinja2** | 3.1.6 | The HTML template engine behind every page in `app/templates/`, and the in-app README view (`app/readme_render.py`) that renders this repo's own `README.md` live. |
-| **python-multipart** | 0.0.32 | Required by FastAPI to parse multipart form submissions — every plain HTML form POST (asset edit, notes, discovery triggers) and the chat panel's file uploads depend on it. |
-| **httpx** | 0.28.1 | The HTTP client behind every other outbound call this app makes: UniFi's API (`discovery/unifi_client.py`), a Sonos player's local UPnP/SOAP API (`probes/sonos_api.py`), and the CVE/KEV/EPSS feeds (`discovery/cve_enrich.py`). No longer used for the Anthropic/OpenRouter API — see **anthropic** below. |
-| **typer** | 0.27.1 | The CLI framework behind `discovery/cli.py` (`python -m discovery.cli ...`) — how discovery collectors run standalone or from cron, outside the web UI. |
-| **markdown** | 3.10.3 | Renders `README.md` to HTML for the in-app `/readme` route. |
-| **nh3** | 0.3.7 | Sanitises that rendered HTML (an allowlist of tags/attributes; drops `<script>`, event handlers, `javascript:` URLs) before the template marks it `\|safe`. Python-Markdown passes raw HTML through untouched, and the README is the one `\|safe` output in the app. |
-| **anthropic** | 1.0.0 | The official Anthropic API client, used by the optional investigation assistant (`app/assistant.py`) — and for the OpenRouter fallback too, since OpenRouter exposes an Anthropic-compatible endpoint. As of 1.0.0 it brings its own HTTP transport, **httpx2** (a separate package from **httpx** above, pulled in transitively — not pinned directly in `requirements.txt`), so this is the one outbound call in the app that no longer rides `httpx`. |
+| **python-multipart** | 0.0.34 | Required by FastAPI to parse multipart form submissions — every plain HTML form POST (asset edit, notes, discovery triggers) and the chat panel's file uploads depend on it. |
+| **httpx** | 0.28.1 | The HTTP client behind every other outbound call this app makes: UniFi's API (`discovery/unifi_client.py`), a Sonos player's local UPnP/SOAP API (`probes/sonos_api.py`), the CVE/KEV/EPSS feeds (`discovery/cve_enrich.py`), and end-of-life dates (`discovery/software_eol.py`). No longer used for the Anthropic/OpenRouter API — see **anthropic** below. |
+| **typer** | 0.29.2 | The CLI framework behind `discovery/cli.py` (`python -m discovery.cli ...`) — how discovery collectors run standalone or from cron, outside the web UI. |
+| **markdown** | 3.11.3 | Renders `README.md` to HTML for the in-app `/readme` route. |
+| **nh3** | 0.3.8 | Sanitises that rendered HTML (an allowlist of tags/attributes; drops `<script>`, event handlers, `javascript:` URLs) before the template marks it `\|safe`. Python-Markdown passes raw HTML through untouched, and the README is the one `\|safe` output in the app. |
+| **anthropic** | 2.14.0 | The official Anthropic API client, used by the optional investigation assistant (`app/assistant.py`) — and for the OpenRouter fallback too, since OpenRouter exposes an Anthropic-compatible endpoint. Since 1.0.0 it brings its own HTTP transport, **httpx2** (a separate package from **httpx** above, pulled in transitively — not pinned directly in `requirements.txt`), so this is the one outbound call in the app that no longer rides `httpx`. |
 | **defusedxml** | 0.7.1 | Safe parsing for anything device-supplied: nmap's `-oX` output, a Sonos player's UPnP/SOAP responses. Closes the standard XML entity-expansion class of attack the stdlib parser doesn't guard against by default — see [Security Model](Security-Model). |
 
 ## Frontend
@@ -62,7 +63,7 @@ transitive list.
 | **nmap** | The actual network scanner behind discovery's port/service scanning (`discovery/nmap_scan.py`) — invoked as a subprocess; its XML output is parsed with `defusedxml`, above. |
 | **AWS CLI** | Invoked by `scripts/backup-db.sh` to upload the nightly Postgres dump to S3, under Object Lock. |
 | **Caddy** | The TLS-terminating reverse proxy in front of the app on the deployed host, serving `fullchain.pem`/`privkey.pem` from certbot and proxying to uvicorn on loopback (`scripts/Caddyfile.example`). Optional — the Tailscale Serve path doesn't use it — but where it is used it terminates TLS for the entire dashboard, so it belongs in any security-relevant inventory. Stock build (apt on Linux, Homebrew on a Mac): the ACM ACME issuance flow needs no DNS-provider module, so no `xcaddy` custom build. On Linux it runs as its own `caddy` user and reads the pair from `/etc/caddy/certs/`, placed there by `scripts/certbot-deploy-hook.sh` on each renewal. |
-| **certbot** | Obtains and renews that certificate against ACM's managed ACME endpoint, run daily by `assetmgt-certrenew.timer` (systemd) or `com.assetmgt.certrenew` (launchd). Holds the ACME **account key** under `~/.certbot/config/accounts`, which is what authorises renewal requests for the domain — treat it like any other credential on that host. See [Security Model](Security-Model). |
+| **certbot** | Obtains and renews that certificate against ACM's managed ACME endpoint, run daily by `assetmgt-certrenew.timer` (systemd) or `com.assetmgt.certrenew` (launchd); a certificate is actually renewed when 10 days remain. The key must be ECDSA P-384 (`--key-type ecdsa --elliptic-curve secp384r1`), and certbot 2.9 defaults to P-256, so set it explicitly. Holds the ACME **account key** under `~/.certbot/config/accounts`, which is what authorises renewal requests for the domain — treat it like any other credential on that host. See [Security Model](Security-Model). |
 
 Versions for this group aren't pinned in the repo the way Python packages
 are (package-manager-managed, upgraded independently) — Colima is the one
@@ -74,21 +75,23 @@ exception on a Mac, pinned specifically because of the risk above.
 |---|---|
 | **Anthropic API**, or **OpenRouter** as a compatible fallback | Powers the optional investigation assistant chat. Inert with no API key set — every call site checks `is_configured()` first. See [Security Model](Security-Model)'s "nothing leaves your network unless you configure this feature". |
 | **Amazon S3** | Where the nightly database dump goes. This is the one place a complete copy of the inventory leaves the network by design, so it is the most consequential entry in this table — the bucket is versioned with Object Lock, and the credential that writes it cannot delete (see [Backup & Disaster Recovery](Backup-and-Disaster-Recovery)). Inert with the `BACKUP_*` keys unset. |
-| **AWS Certificate Manager** (ACME endpoint) | Issues the 45-day certificate for the dashboard's public hostname. Only reached during issuance and renewal, and only if you use the Caddy path above. |
+| **AWS Certificate Manager** (ACME endpoint) | Issues the 45-day certificate for the dashboard's public hostname, with an ECDSA P-384 key (P-256 requests are refused from 6 January 2027). Only reached during issuance and renewal, and only if you use the Caddy path above. |
 | **Amazon Route 53** | Hosts the DNS zone for that hostname. Nothing on the deploy host talks to it — the record is managed from the dev machine, and issuance is pre-approved so renewals need no DNS write. |
 
 ## Development-only tooling (`requirements-dev.txt` — not installed on the deployed instance)
 
 | Component | Version | Notes |
 |---|---|---|
-| **pytest** | 9.1.1 | The test suite under `tests/`, run by the pre-push hook and `preflight.sh`. |
-| **ruff** | 0.16.4 | Linter — `ruff.toml` pins the exact rule set. Also run by the pre-push hook and CI. |
+| **pytest** | 9.2.0 | The test suite under `tests/`, run by the pre-push hook and `preflight.sh`. |
+| **ruff** | 0.17.6 | Linter — `ruff.toml` pins the exact rule set. Also run by the pre-push hook and CI. |
+| **coverage** | 7.17.5 | Measures how much of the code the tests exercise; the pre-push hook and CI fail below the floor set in `.coveragerc`. |
 
-`scripts/redeploy.sh` only installs `requirements.txt`, so neither of these
+`scripts/redeploy.sh` only installs `requirements.txt`, so none of these
 ships on the deployed instance — see `AGENTS.md`'s "Tests" section.
 
 Repository-hygiene tooling, not Python packages and not on the deployed
 instance either: **gitleaks** (`brew install gitleaks`; the pre-commit and
 pre-push hooks fail closed without it, and the `secrets` CI job runs it over
-the full history via a SHA-pinned action) and **TruffleHog** (a monthly CI
-workflow, `--only-verified`, SHA-pinned). Configuration in `.gitleaks.toml`.
+each push and, weekly, the full history via a SHA-pinned action),
+**TruffleHog** (a monthly CI workflow, `--only-verified`, SHA-pinned) and
+**pip-audit** (CI only, checking the lockfiles against published advisories). Configuration in `.gitleaks.toml`.

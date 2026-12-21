@@ -123,6 +123,11 @@ A few explicit rules stop discovery from clobbering good data on a later run:
   populated consistently no matter which collector found the device.
 - **Lifecycle-gated reclassification** — `asset_type` only auto-updates while
   an asset is still `discovered`; once triaged to `active`, its type is frozen.
+- **Decommissioned assets are kept, but out of the way** — the row, notes and
+  purchase data stay in the database, while the Assets list, the default
+  Valuables view, Locations and the Summary leave them out. If the device
+  rejoins the network, discovery updates its last-seen time and leaves it
+  decommissioned.
 - **Per-VLAN gateway addresses attach to the router**, not new phantom assets
   — see the README for the exact matching logic.
 

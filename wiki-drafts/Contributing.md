@@ -36,15 +36,23 @@ Open an issue to discuss before sending a large PR for:
 ## Every PR runs the same gate you do locally
 
 CI runs `ruff`, the full test suite, the PII/secret scanner
-(`scripts/check-pii.sh`) and a gitleaks history scan on every push and pull
-request — the same checks the pre-commit and pre-push hooks run on your own
-machine, as a server-side backstop — plus a monthly TruffleHog sweep that
+(`scripts/check-pii.sh`) and a gitleaks scan of the new commits on every push
+and pull request — the same checks the pre-commit and pre-push hooks run on
+your own machine, as a server-side backstop. CI also does three things the
+hooks don't: it audits the lockfiles for known vulnerabilities (`pip-audit`),
+runs every migration up, down and up again on a real Postgres, and scans the
+whole history for secrets weekly, with a monthly TruffleHog sweep that
 verifies any credential-shaped string against its provider. Two layers, on
 purpose: gitleaks knows what an API key looks like; only `check-pii.sh`, with
 its gitignored list of this household's real identifiers, can tell a real MAC
 address or serial from a fabricated one. Use fabricated values in tests and
 examples (`00:1a:2b:3c:4d:xx` MACs, `C02FAKE...` serials), never real ones.
 See [Security Model](Security-Model#supply-chain--repo-hygiene).
+
+Changing a dependency means editing `requirements.in` and recompiling the
+lockfile with a 7-day cooldown, so a release less than a week old isn't
+picked up by accident. The exact commands are in
+[CONTRIBUTING.md](https://github.com/rohitafish/home-asset-manager/blob/main/CONTRIBUTING.md#dependencies).
 
 The hooks are meant to be cheap enough that nobody reaches for
 `--no-verify`: the pre-commit scan of the index takes under a second, a

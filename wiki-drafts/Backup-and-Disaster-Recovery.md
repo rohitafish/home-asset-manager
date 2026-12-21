@@ -2,7 +2,7 @@
 
 The database is the only thing in this app that isn't reconstructable from
 git — every asset, note, and investigation you've recorded lives in one
-Postgres volume on one Mac. This page is the *design*: what's protected, why
+Postgres volume on one host. This page is the *design*: what's protected, why
 it's shaped this way, and exactly what AWS is doing with your data. For the
 step-by-step setup commands and the restore runbook, see the README's
 ["Off-site database backups"](https://github.com/rohitafish/home-asset-manager#off-site-database-backups)
@@ -22,11 +22,10 @@ the LAN for nmap to work at all, so there was never a version of this that
 kept the dashboard reachable through a lost host. What this protects is the
 data, not uptime.
 
-**Recovery point: up to 24 hours of edits can be lost.** The backup job ticks
-three times a day (below), but only the *first successful* tick each
-calendar day does real work — it's idempotent and skips once that day's
-off-site copy exists, so the extra ticks are catch-up for a missed run, not
-additional recovery points. This is not point-in-time recovery, and it's a
+**Recovery point: up to 24 hours of edits can be lost.** The backup job makes
+one off-site copy per calendar day. On a Mac it ticks three times a day
+(below), but it's idempotent and skips once that day's copy exists, so the
+extra ticks are catch-up for a missed run, not additional recovery points. This is not point-in-time recovery, and it's a
 reasonable trade for how this app is actually used (a home inventory edited
 in short bursts) — but worth knowing plainly rather than discovering it
 during a restore.
@@ -87,15 +86,11 @@ straight through 03:15. `StartCalendarInterval` — not `StartInterval` — is
 used specifically because it re-runs a tick missed during *sleep* at the next
 wake; the daytime ticks cover the case sleep-catchup can't (power loss, not
 just sleep), and conveniently also sidestep a boot-time Docker-not-ready race.
-(The original Aug 2026 outage that motivated this turned out to be a
-sub-second power-transfer cutover rather than a real extended outage — see
-README's "Power outages and unattended restart". A UPS would close that hole,
-but pricing one found every suitable model out of stock or badly marked up,
-so this deployment still reboots on a cutover and waits at the FileVault
-pre-boot screen for someone to walk over and unlock it — exactly the
-"unattended reboot with no one logged in" case these ticks exist for, not a
-mitigated one. These ticks are the correct mitigation for that case, and for
-a genuine unattended power-off, either way.)
+(The August 2026 outage that motivated this, when the app still ran on a Mac
+with no battery, turned out to be a sub-second power-transfer cutover rather
+than a real extended outage — see README's "Power outages and unattended
+restart". The current Linux host is a laptop, so its own battery covers that
+case.)
 
 The job is **idempotent**: it `head-object`s that day's `daily/` key first
 and exits immediately if it's already there. That's what makes three ticks a
@@ -122,7 +117,7 @@ worth escalating on the first failure.
 - **Up to 3 attempts** (`BACKUP_UPLOAD_ATTEMPTS`, default 3 — an advanced
   override, and like `BACKUP_KEEP_LOCAL` it's read from the *process*
   environment, so setting it in `.env` is a silent no-op; override it in the
-  plist instead).
+  systemd unit or the plist instead).
 - **Backoff: 30s, then 120s** (quartic — each delay is 4× the last).
 - Before each retry, a `head-object` check — not belt-and-braces, but
   required for correctness. "Connection closed before the response" means
@@ -137,7 +132,9 @@ worth escalating on the first failure.
 
 ## Retention and archiving
 
-Two mechanisms work together, not against each other:
+Two mechanisms work together, not against each other. Behind both, the
+credential the job uses belongs to a dedicated IAM user with no permission to
+delete anything in S3.
 
 **S3 Object Lock (Compliance mode)** is what actually stops early deletion —
 enforced by S3 itself, so nothing (this credential, a compromised host, the
@@ -181,7 +178,7 @@ directory, since that's the only copy proven to have left the host.
 
 Because retention is age-based, **a silently failing job doesn't go stale —
 it loses the entire backup history within that window** once enough days
-pass without a successful upload. Three things exist specifically to catch
+pass without a successful upload. Four things exist specifically to catch
 that before it becomes invisible:
 
 1. **`backups/last-success`** — a plain UTC timestamp file, refreshed both at
@@ -206,8 +203,9 @@ that before it becomes invisible:
    actually in the bucket; this one asks S3.
 
 `backup_stale` trips past **26 hours**, derived from the actual tick
-schedule rather than a round number: normal operation never lets the marker
-go older than the ~8-9 hour gap between ticks, so the threshold is really
+schedule rather than a round number. With the Linux host's one tick a day, the
+marker is normally up to 24 hours old, so 26 leaves a little slack. On a Mac, normal operation
+never lets it go older than the ~8-9 hour gap between ticks, so the threshold is really
 set by how long the host can *legitimately* go without a successful tick —
 the documented powered-off/FileVault case can swallow a whole day's ticks,
 which is roughly 24h from the previous evening's run, plus slack. (It used

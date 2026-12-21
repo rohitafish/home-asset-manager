@@ -33,6 +33,17 @@ HTTP Basic auth guards the entire dashboard and API — see
 still `change-me`, the app refuses to start at all**, rather than silently
 serving an unauthenticated dashboard.
 
+## Allowed hostnames
+
+| Variable | Default | Required |
+|---|---|---|
+| `APP_ALLOWED_HOSTS` | *(empty)* | Yes, to reach it from another device |
+
+Comma-separated names the app answers for. The app listens on loopback only
+and is reached through a TLS proxy on the same host, so put the name that
+proxy serves here. `localhost` and `127.0.0.1` always work. **If a name is
+missing:** requests for it get a `400` before the login prompt.
+
 ## Logging
 
 | Variable | Default | Required |
@@ -74,9 +85,12 @@ nmap discovery finds nothing, or scans a network it shouldn't.
 | Variable | Default | Required |
 |---|---|---|
 | `NVD_API_KEY` | *(empty)* | No |
+| `CVE_ENRICH_MAX_KEYWORDS` | `200` | No |
 
-Optional, but raises the NVD API's rate limit substantially — enrichment
-against many services is slow/rate-limited without one.
+The key is optional, but raises the NVD API's rate limit substantially —
+enrichment against many services is slow/rate-limited without one.
+`CVE_ENRICH_MAX_KEYWORDS` caps how many distinct product/version searches one
+run makes; anything past the cap is skipped for that run and logged.
 
 ## AI assistant (optional)
 
@@ -85,6 +99,8 @@ against many services is slow/rate-limited without one.
 | `ANTHROPIC_API_KEY` | *(empty)* | No |
 | `ANTHROPIC_MODEL` | `claude-opus-5` | No |
 | `OPENROUTER_API_KEY` | *(empty)* | No |
+| `AI_DAILY_BUDGET_USD` | `5.00` | No |
+| `AI_MONTHLY_BUDGET_USD` | `50.00` | No |
 
 Powers the per-asset "investigation assistant" chat panel — see
 [The LLM Assistant, Explained](The-LLM-Assistant-Explained). **If both keys
@@ -92,7 +108,9 @@ are unset**, the chat panel just shows a "not configured" note; nothing else
 in the app is affected. `OPENROUTER_API_KEY` is a fallback credential, used
 **only** when `ANTHROPIC_API_KEY` is unset, routing the same calls through
 OpenRouter's Anthropic-compatible endpoint instead of `api.anthropic.com`.
-`ANTHROPIC_MODEL` applies to either path.
+`ANTHROPIC_MODEL` applies to either path. The two budgets are spending
+ceilings in US dollars: once either is reached, the assistant refuses further
+calls and says why, until the next day or month begins.
 
 ## Default ownership
 
@@ -116,10 +134,10 @@ up in a device's hostname (e.g. devices they've personally named). Leave both
 | `BACKUP_AWS_SECRET_ACCESS_KEY` | *(empty)* | No |
 | `BACKUP_AWS_REGION` | *(empty)* | No |
 
-These are expected to belong to an existing, full-S3-access IAM identity by
-deliberate choice — not a dedicated least-privilege one — with backup history
-protected by **S3 Object Lock** on the bucket itself rather than by a
-restrictive IAM policy. See [Backup & Disaster Recovery](Backup-and-Disaster-Recovery)
+These should belong to a dedicated, least-privilege IAM user that can list
+the bucket and read and write `daily/` and `monthly/`, but can't delete
+anything (`scripts/assetmgt-backup-policy.json` is the policy). **S3 Object
+Lock** on the bucket is the second layer of protection, not the only one. See [Backup & Disaster Recovery](Backup-and-Disaster-Recovery)
 for the full design (storage class, retention, encryption, schedule), or the
 README's "Off-site database backups" section for the setup and restore steps.
 

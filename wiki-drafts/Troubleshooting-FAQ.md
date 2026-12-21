@@ -49,6 +49,32 @@ uploads succeeding while the marker isn't being refreshed.
 
 ---
 
+**The browser shows a `400` ("Invalid host header") instead of a login prompt.**
+The name you typed isn't in `APP_ALLOWED_HOSTS`. Add it to `.env` and restart
+the app. `localhost` and `127.0.0.1` always work (see
+[Configuration Reference](Configuration-Reference#allowed-hostnames)).
+
+---
+
+**The dashboard's own certificate won't renew, or ACM rejects the request.**
+This applies to the Caddy setup with a certificate from ACM. From 6 January
+2027 ACM's ACME service refuses 256-bit (P-256) keys, so two settings have to
+agree on 384-bit ones: the ACME endpoint's allowed key algorithms must include
+`EC_secp384r1`, and certbot's renewal config must say
+`elliptic_curve = secp384r1`, because `certbot renew` repeats whatever was
+recorded there last time. `./scripts/aws-status.sh` checks the certbot setting
+and the certificate in use. Don't test with `certbot renew --dry-run`: ACM has
+no test service, so it issues, and bills for, a real certificate.
+
+---
+
+**An asset has disappeared from the Assets list.**
+Check whether its status is `decommissioned`. Those are hidden from the
+everyday views but never deleted: pick `decommissioned` in the status filter,
+or follow the "decommissioned assets hidden" link under the table.
+
+---
+
 **UniFi discovery fails with a TLS/certificate error.**
 `UNIFI_VERIFY_TLS` defaults to on, and a self-signed UDM/controller will fail
 verification. If you've confirmed it's your own controller on your own LAN,

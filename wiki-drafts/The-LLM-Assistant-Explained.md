@@ -118,6 +118,14 @@ Anthropic-compatible endpoint instead. `ANTHROPIC_MODEL` applies either way,
 defaulting to `claude-opus-5`. See
 [Configuration Reference](Configuration-Reference#ai-assistant-optional).
 
+## Spending limits
+
+Two ceilings cap what the assistant can cost: 5 US dollars a day and 50 a
+month by default. Once either is reached, every further call is refused with a
+message saying why. The check runs before each chat turn and again before each
+step inside it, so one long conversation can't run past the limit unnoticed.
+See [Configuration Reference](Configuration-Reference#ai-assistant-optional).
+
 ## If something goes wrong
 
 The error messages are written to be specific about what to do next: an
