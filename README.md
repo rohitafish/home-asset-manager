@@ -708,8 +708,8 @@ project.
 
 The database is the only thing here that isn't reconstructable from git --
 everything you've recorded (serial numbers, purchase prices, warranty dates,
-the whole investigation log) lives in one Postgres volume on one Mac. Time
-Machine backing up the host does **not** protect it: Postgres runs inside a
+the whole investigation log) lives in one Postgres volume on one host. On a
+Mac, Time Machine does **not** protect it: Postgres runs inside a
 Colima VM, so Time Machine only ever sees one large opaque VM disk image, not
 the database files inside it -- a snapshot taken mid-write has no
 crash-consistency guarantee and has never been proven restorable. If the
@@ -734,24 +734,25 @@ discovering it during a restore.
 
 #### One-time AWS setup
 
-This setup reuses an existing, full-S3-access IAM identity rather than
-provisioning a new least-privilege one -- a deliberate choice, offset by S3
-**Object Lock** (Compliance mode) instead of a scoped IAM policy. Object
-Lock is enforced by S3 itself: once an object is written, *nothing* --
-not this credential, not a compromised host, not the AWS account owner, not
-AWS support -- can delete or overwrite it before its retention date. That's
-a stronger guarantee than an IAM policy gives against a credential with full
-access, but it comes with a real constraint: **Object Lock can only be
-enabled at bucket creation**, not added to an existing bucket, and locking
-an object is a genuine one-way door for the length of its retention period.
+Two layers protect the backup history. The first is a dedicated,
+least-privilege IAM user for the backup job: it can list the bucket and read
+and write `daily/` and `monthly/`, but has no permission to delete anything.
+The second is S3 **Object Lock** (Compliance mode), enforced by S3 itself:
+once an object is written, *nothing* -- not this credential, not a
+compromised host, not the AWS account owner, not AWS support -- can delete
+that version before its retention date. Object Lock comes with a real
+constraint: **it can only be enabled at bucket creation**, not added to an
+existing bucket, and locking an object is a genuine one-way door for the
+length of its retention period.
 
 Bucket names are globally unique across *all* AWS accounts, and Object Lock
 means picking the wrong region/name isn't a quick fix later -- pick
 deliberately.
 
 The bucket, versioning, encryption, public access block, and lifecycle
-rules are set up via `aws-cli` rather than the console. Run these once real
-credentials are in place (see below):
+rules are set up via `aws-cli` rather than the console. Run these from your
+dev machine with an admin profile (add `--profile YOUR-ADMIN-PROFILE` to each
+command), not with the backup user's keys, which can't do any of this:
 
 ```bash
 aws s3api create-bucket --bucket YOUR-BUCKET-NAME --region YOUR-REGION \
@@ -816,11 +817,21 @@ writes a delete marker and makes the old copy *noncurrent*, which is what
 transition -- at ~1-2 MB per object it costs *more* than S3 Standard, due
 to per-object minimums and retrieval fees.)
 
+Then create the backup user, with the same admin profile. Its policy is
+`scripts/assetmgt-backup-policy.json`, where `__BUCKET__` stands for your
+bucket name:
+
+```bash
+sed "s|__BUCKET__|YOUR-BUCKET-NAME|g" scripts/assetmgt-backup-policy.json > /tmp/backup-policy.json
+aws iam create-user --user-name assetmgt-backup
+aws iam put-user-policy --user-name assetmgt-backup \
+  --policy-name assetmgt-backup --policy-document file:///tmp/backup-policy.json
+aws iam create-access-key --user-name assetmgt-backup   # shows the secret once
+```
+
 **On the deployment host**, add these four values to `.env` (not
 `~/.aws/credentials` -- this backup job reads its AWS config directly out of
-`.env`, alongside this app's other secrets). You can reuse an existing
-full-access identity as described above, or a dedicated, more narrowly
-scoped one if you'd rather not share credentials across purposes:
+`.env`, alongside this app's other secrets), using the new user's key:
 
 ```bash
 BACKUP_S3_BUCKET=YOUR-BUCKET-NAME
