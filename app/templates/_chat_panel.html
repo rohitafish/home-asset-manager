@@ -43,6 +43,7 @@
   <p class="chat-error">{{ error }}</p>
   {% endif %}
 
+  <div id="pending-changes">
   {% if proposals %}
   <div class="proposal-list">
     {% if proposals|length > 1 %}{{ apply_all_form(asset.id, proposals|length, asset.id) }}{% endif %}
@@ -60,6 +61,7 @@
     {% for p in group.proposals %}{{ proposal_card(p, asset.id) }}{% endfor %}
   </div>
   {% endfor %}
+  </div>
 
   <div class="chat-transcript">
     {% for m in transcript %}
@@ -74,6 +76,16 @@
     <p class="hint">Ask about this asset -- e.g. "is this the same device as asset #12?" or "what room is this speaker in?"</p>
     {% endfor %}
   </div>
+
+  {# The Apply buttons sit above the transcript, so after a long reply they
+     can be well off screen from the message box. #}
+  {% if pending_count %}
+  <p class="pending-reminder">
+    {{ pending_count }} change{{ "s" if pending_count != 1 }} waiting for you to apply.
+    Nothing is saved until you do.
+    <a href="#pending-changes">Review {{ "them" if pending_count != 1 else "it" }}</a>
+  </p>
+  {% endif %}
 
   <form method="post" action="/assets/{{ asset.id }}/chat" class="chat-form"
         enctype="multipart/form-data"

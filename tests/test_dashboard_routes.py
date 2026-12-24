@@ -765,3 +765,63 @@ def test_summary_counts_live_assets_and_reports_decommissioned(admin_client, liv
     page = admin_client.get("/summary").text
     assert "Live assets" in page
     assert "Decommissioned (kept, hidden)" in page
+
+
+# -- pending-change reminder and Valuables marker ------------------------------
+
+
+@pytest.fixture()
+def assistant_configured(monkeypatch):
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "test-key-not-real")
+
+
+def test_chat_panel_reminds_about_pending_changes_until_applied(
+    admin_client, populated, session, assistant_configured
+):
+    proposal = _proposal(session, populated.id)
+    other = make_asset(session, hostname="example-other")
+    _proposal(session, other.id, origin_asset_id=populated.id)
+
+    page = admin_client.get(f"/assets/{populated.id}").text
+    # Counts both the asset's own change and the one drafted for another asset.
+    assert "2 changes waiting for you to apply" in page
+    assert 'id="pending-changes"' in page
+    assert page.index('class="chat-transcript"') < page.index('class="pending-reminder"')
+
+    panel = admin_client.post(
+        f"/proposals/{proposal.id}/apply",
+        data={"panel_asset_id": str(populated.id)}, headers={"hx-request": "true"},
+    ).text
+    assert "1 change waiting for you to apply" in panel
+
+
+def test_chat_panel_has_no_reminder_when_nothing_is_pending(
+    admin_client, populated, session, assistant_configured
+):
+    _proposal(session, populated.id, status="applied")
+    _proposal(session, populated.id, status="discarded")
+    assert "pending-reminder" not in admin_client.get(f"/assets/{populated.id}").text
+
+
+def test_valuables_marks_only_assets_with_pending_changes(
+    admin_client, populated, session, assistant_configured
+):
+    make_asset(session, hostname="example-done", purchase_price=Decimal("10.00"))
+    assert "pending-marker" not in admin_client.get("/valuables").text
+
+    _proposal(session, populated.id)
+    _proposal(session, populated.id, field_name="warranty_expiry", value="2099-01-01")
+    _proposal(session, populated.id, status="discarded")
+    page = admin_client.get("/valuables").text
+    assert page.count("pending-marker") == 1
+    assert "2 to apply" in page
+    assert f'href="/assets/{populated.id}#pending-changes"' in page
+
+
+def test_valuables_has_no_marker_when_assistant_is_not_configured(
+    admin_client, populated, session, monkeypatch
+):
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    monkeypatch.delenv("OPENROUTER_API_KEY", raising=False)
+    _proposal(session, populated.id)
+    assert "pending-marker" not in admin_client.get("/valuables").text

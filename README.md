@@ -1571,7 +1571,9 @@ with an **Apply**/**Discard** button. Nothing changes until you click Apply,
 and every applied change is logged to the asset's Investigation log so
 there's a clear record of what Claude did and why. When a turn produces several
 proposals, an **Apply all (N)** button at the top of the list applies them in
-one click.
+one click. While any are waiting, a reminder next to the message box says how
+many and links to them, and the asset carries an **N to apply** marker on the
+Valuables page (not printed).
 
 You can attach a receipt, packaging photo, or warranty PDF to a chat message
 (up to 5 files, 15MB each) and ask Claude to read it -- it'll propose the

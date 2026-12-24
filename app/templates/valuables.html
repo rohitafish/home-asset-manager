@@ -44,7 +44,12 @@
   <tbody>
     {% for row in rows %}
     <tr class="crit-{{ row.asset.criticality.value }}">
-      <td><a href="/assets/{{ row.asset.id }}">{{ row.asset.hostname or ("Asset #" ~ row.asset.id) }}</a></td>
+      <td><a href="/assets/{{ row.asset.id }}">{{ row.asset.hostname or ("Asset #" ~ row.asset.id) }}</a>
+        {% if row.pending_count %}
+        <a class="pending-marker" href="/assets/{{ row.asset.id }}#pending-changes"
+           title="Changes the assistant has drafted for this asset that you haven't applied yet">{{ row.pending_count }} to apply</a>
+        {% endif %}
+      </td>
       <td>{{ row.asset.asset_type.value.replace('_device', '') }}</td>
       <td>{{ row.asset.vendor or "—" }}</td>
       <td>{{ row.asset.model or "—" }}</td>

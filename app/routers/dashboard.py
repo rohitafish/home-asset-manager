@@ -437,6 +437,7 @@ def valuables_page(
     direction = "asc" if direction == "asc" else "desc"
     assets = _valuables_query(session, show_all, sort, direction)
     locations_by_id = {loc.id: loc for loc in _all_locations(session)}
+    pending_counts = _pending_proposal_counts(session)
 
     rows = []
     total_purchase = Decimal(0)
@@ -449,6 +450,7 @@ def valuables_page(
                 "location": locations_by_id.get(asset.location_id),
                 "warranty_state": state,
                 "warranty_label": label,
+                "pending_count": pending_counts.get(asset.id, 0),
             }
         )
         if asset.purchase_price:
@@ -1423,6 +1425,20 @@ def _pending_proposals(
     return session.exec(query.order_by(ChangeProposal.created_at)).all()
 
 
+def _pending_proposal_counts(session: Session) -> dict[int, int]:
+    """Pending proposals per target asset, for the Valuables page's marker.
+    Empty when the assistant isn't configured: the chat panel shows no
+    Apply buttons then, so a marker would lead nowhere."""
+    if not assistant.is_configured():
+        return {}
+    rows = session.exec(
+        select(ChangeProposal.asset_id, func.count())
+        .where(ChangeProposal.status == "pending")
+        .group_by(ChangeProposal.asset_id)
+    ).all()
+    return dict(rows)
+
+
 def _other_asset_proposals(session: Session, origin_asset_id: int) -> list[dict]:
     """Pending proposals this asset's chat produced that TARGET other assets --
     e.g. a multi-asset invoice analysed here. Grouped by target asset so the
@@ -1449,15 +1465,19 @@ def _other_asset_proposals(session: Session, origin_asset_id: int) -> list[dict]
 
 def _chat_panel_context(session: Session, asset: Asset, error: str | None = None) -> dict:
     configured = assistant.is_configured()
+    proposals = [
+        {"row": p, "description": assistant.describe_proposal(p)}
+        for p in _pending_proposals(session, asset.id)
+    ] if configured else []
+    other_asset_proposals = _other_asset_proposals(session, asset.id) if configured else []
     return {
         "asset": asset,
         "configured": configured,
         "transcript": assistant.chat_transcript(session, asset.id) if configured else [],
-        "proposals": [
-            {"row": p, "description": assistant.describe_proposal(p)}
-            for p in _pending_proposals(session, asset.id)
-        ] if configured else [],
-        "other_asset_proposals": _other_asset_proposals(session, asset.id) if configured else [],
+        "proposals": proposals,
+        "other_asset_proposals": other_asset_proposals,
+        # Every Apply button on the panel, for the reminder by the message box.
+        "pending_count": len(proposals) + sum(len(g["proposals"]) for g in other_asset_proposals),
         # Shown even when not "configured" via an API key -- the toggle and
         # spend figures are meaningful (and the toggle still clickable) the
         # moment a key IS added, so there's no reason to hide them earlier.

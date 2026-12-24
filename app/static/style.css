@@ -301,6 +301,18 @@ table.probe-facts th { background: #eef2f7; color: #1a1a1a; font-weight: normal;
 .other-asset-heading { font-size: 0.9rem; margin-bottom: 0.5rem; }
 .other-asset-heading a { color: #1f3864; }
 .proposal-apply-all { margin-bottom: 0.75rem; }
+.pending-reminder {
+  background: #fff8e1; border: 1px solid var(--med); border-radius: 6px;
+  padding: 0.5rem 0.9rem; margin: 0 0 0.75rem; font-size: 0.9rem;
+}
+.pending-reminder a { color: #1f3864; font-weight: bold; }
+.pending-marker {
+  display: inline-block; background: #fff8e1; border: 1px solid var(--med);
+  border-radius: 3px; padding: 0 0.4rem; font-size: 0.75rem;
+  color: #1a1a1a; white-space: nowrap;
+}
+/* A to-do for the owner, not something to hand to an insurer. */
+@media print { .pending-marker { display: none; } }
 .proposal-card {
   background: #fff8e1; border: 1px solid var(--med); border-radius: 6px;
   padding: 0.6rem 0.9rem; margin-bottom: 0.5rem;
