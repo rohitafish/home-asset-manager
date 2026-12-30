@@ -943,8 +943,11 @@ assistant or human contributor.
   screenshots/PDFs from Amazon/Sonos and the transcribed `accounts.json`,
   which is nothing but real serials, room names and purchase dates. It's
   gitignored the same way `.env`/`.pii-denylist` are, but unlike those two,
-  `scripts/redeploy.sh` still rsyncs it to the host on purpose — the import
-  needs a copy of the data there. Add any serial you transcribe into it to
+  `scripts/redeploy.sh` still rsyncs `accounts.json` to the host on purpose —
+  the import needs a copy of the data there. Everything else in `devices/`
+  stays on the dev machine: the host has no use for the source documents.
+  rsync leaves excluded files alone, so any copied by an earlier deploy have
+  to be removed from the host by hand. Add any serial you transcribe into it to
   `.pii-denylist` too, same as any other real value.
 - **Sonos serials are stored canonicalized** (uppercase, no separators —
   e.g. `AABBCCDDEEFF1`, fabricated), because a Sonos serial is just the
