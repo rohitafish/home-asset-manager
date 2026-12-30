@@ -1421,10 +1421,11 @@ manual entry via the asset's **Edit** page:
   SKU-style model number automatically as part of every **Run UniFi
   discovery now** — see the "Serial numbers" note under UniFi API key above
   for where this data comes from.
-- **The Mac this app is running on** gets its own serial number, model
+- **The computer this app is running on** gets its own serial number, model
   number (e.g. `MGNR3B/A`) and model identifier (e.g. `Macmini9,1`) via
   **Collect this Mac's hardware identity** on the Discovery page, reading
-  `system_profiler` directly. This can only ever describe the host it runs
+  `system_profiler` directly (on a Linux host the same button reads
+  `/sys/class/dmi/id` instead). This can only ever describe the host it runs
   on — run it on the deployed instance, not a dev checkout elsewhere, or
   you'll enrich the wrong asset (if any). It resolves "this host's own asset
   row" by serial number first, then by matching this host's real (non-
@@ -1604,6 +1605,15 @@ only when `ANTHROPIC_API_KEY` is unset, and routes the same requests through
 OpenRouter's Anthropic-compatible endpoint rather than api.anthropic.com.
 `ANTHROPIC_MODEL` still applies either way.
 
+**Spending limits.** The assistant stops making API calls once it has spent
+$5.00 in a day or $50.00 in a month, and says why. Change the limits with
+`AI_DAILY_BUDGET_USD` and `AI_MONTHLY_BUDGET_USD` in `.env`, then restart the
+app. Days and months are counted in UTC. The chat panel shows what has been
+spent against each limit and has a **Turn assistant off** switch, which takes
+effect at once. Calls through OpenRouter are logged but not priced, so they
+**don't count** towards the limits: set a limit in your OpenRouter account
+instead.
+
 Note that this sends the asset's data (hostnames, MAC/IP addresses, vendor
 info, notes, probe results) -- and, if you attach one, the contents of the
 file itself -- to the Anthropic API (or OpenRouter, if that's the credential
@@ -1757,9 +1767,9 @@ to see where it came from.
 ```bash
 python -m discovery.cli unifi              # UniFi clients + devices only (incl. serials)
 python -m discovery.cli nmap [--sudo]      # nmap ping-sweep + service scan
-python -m discovery.cli local-mac          # this host's own hardware identity (macOS only)
+python -m discovery.cli local-mac          # this host's own hardware identity (macOS or Linux)
 python -m discovery.cli enrich             # NVD/EPSS/KEV matching
-python -m discovery.cli all                # all four, in order
+python -m discovery.cli all                # unifi, nmap, local-mac, sonos (writes), enrich, in order
 python -m discovery.cli account-import [--apply]   # see "Vendor account import" below
 python -m discovery.cli sonos [--apply]            # see "Sonos household discovery" below
 python -m discovery.cli software-import [--file F] [--asset-id N]  # one machine's inventory (stdin by default)
