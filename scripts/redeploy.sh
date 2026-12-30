@@ -111,6 +111,13 @@ echo "==> Syncing code to $HOST:$REMOTE_DIR"
 # via a read-only deploy key -- see AGENTS.md's "Git / GitHub"), independent of this
 # rsync. Without this exclusion, --delete would wipe its .git on every deploy: the
 # deploy key, the installed pre-push hook, and its checked-out commit state.
+#
+# devices/: only accounts.json goes across, because `account-import` reads it on
+# the host. Everything else in there is a personal source document (receipts,
+# screenshots, account exports) that nothing on the host uses. The include must
+# come before the exclude: rsync takes the first rule that matches. Excluded
+# files are also protected from --delete, so a copy already on the host stays
+# until someone removes it by hand.
 rsync -avz --delete \
   --exclude='.venv' \
   --exclude='__pycache__' \
@@ -121,9 +128,11 @@ rsync -avz --delete \
   --exclude='.git' \
   --exclude='.env' \
   --exclude='.claude' \
+  --include='/devices/accounts.json' \
+  --exclude='/devices/*' \
   -e ssh "$LOCAL_DIR/" "$HOST:$REMOTE_DIR/"
 
-# rsync recreates devices/ (real vendor-account serials) and .pii-denylist
+# rsync recreates devices/accounts.json (real vendor-account serials) and .pii-denylist
 # (real names) with whatever mode they have here, and neither is a secret
 # in the credential sense so nothing else tightens them. Owner-only on the
 # host regardless of the local state; backups/ is created by backup-db.sh
