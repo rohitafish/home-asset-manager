@@ -14,7 +14,7 @@ class AssetType(str, Enum):
     server = "server"
     network_device = "network_device"
     iot = "iot"
-    removable_media = "removable_media"
+    media = "media"
     cloud_service = "cloud_service"
     software = "software"
 

@@ -51,7 +51,7 @@ _ANNUAL_DRIFT: dict[AssetType, Decimal] = {
     AssetType.mobile: Decimal("0.00"),
     AssetType.server: Decimal("0.00"),
     AssetType.network_device: Decimal("0.00"),
-    AssetType.removable_media: Decimal("0.00"),
+    AssetType.media: Decimal("0.00"),
     # Blended: this bucket mixes cheap consumer smart devices (flat, like the
     # tech above) with *installed* home-energy kit whose replacement cost
     # includes labour, tracking wage inflation rather than tech pricing.
